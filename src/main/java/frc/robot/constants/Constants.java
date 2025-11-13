@@ -9,7 +9,7 @@ package frc.robot.constants;
 public final class Constants {
     public static final int PRIMARY_CONTROLLER_PORT = 0;
     public class TalonFXConstants{
-        public static final boolean TALON_FUTURE_PROOF = true;
         public static final String CANIVORE_NAME = "canivoreBus";
+        public static final String RIO_BUS_NAME = "rio";
     }
 }
