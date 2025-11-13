@@ -11,6 +11,8 @@ import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.robot.constants.Constants;
 import frc.robot.subsystems.intake.arm.ArmConfig;
 import frc.robot.subsystems.intake.arm.ArmSubsystem;
+import frc.robot.subsystems.intake.grabber.IntakeConfig;
+import frc.robot.subsystems.intake.grabber.IntakeSubsystem;
 
 /**
  * This class is where the bulk of the robot should be declared. Since Command-based is a
@@ -22,18 +24,23 @@ public class RobotContainer {
 
     CommandXboxController primary;
     final ArmSubsystem arm;
+    final IntakeSubsystem intake;
 
     /** The container for the robot. Contains subsystems, OI devices, and commands. */
     public RobotContainer() {
         primary = new CommandXboxController(Constants.PRIMARY_CONTROLLER_PORT);
         arm = new ArmSubsystem();
+        intake = new IntakeSubsystem();
         configureBindings();
     }
 
 
     private void configureBindings() {
-        primary.rightBumper().onTrue(arm.moveTo(ArmConfig.ArmSetpoints.DOWN));
-        primary.x().onTrue(arm.moveTo(ArmConfig.ArmSetpoints.STOWED));
+        primary.leftBumper().onTrue(arm.moveTo(ArmConfig.ArmSetpoints.DOWN));
+        primary.b().onTrue(arm.moveTo(ArmConfig.ArmSetpoints.STOWED));
+
+        primary.rightBumper().whileTrue(intake.roll(IntakeConfig.rollInSpeed));
+        primary.x().whileTrue(intake.roll(IntakeConfig.rollOutSpeed));
     }
 
 
