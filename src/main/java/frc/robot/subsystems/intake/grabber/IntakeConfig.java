@@ -5,5 +5,4 @@ public class IntakeConfig {
 
     public static final double rollInSpeed = 0.0;
     public static final double rollOutSpeed = 0.0;
-    public static final double stopSpeed = 0.0;
 }
