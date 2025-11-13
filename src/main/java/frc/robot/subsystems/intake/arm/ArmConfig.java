@@ -8,14 +8,14 @@ public class ArmConfig {
     static final int ARM_MOTOR_ID = 0;
     static final int ARM_CANCODER_ID = 1;
 
-    static final double MAGNET_OFFSET = -0.574219;
-    static final double GEAR_RATIO = 75.6055;
+    static final double MAGNET_OFFSET = 0;
+    static final double GEAR_RATIO = 0;
 
-    static final double ANGLE_TOLERANCE = 0.05;
+    static final double ANGLE_TOLERANCE = 0.0;
 
     private static final Slot0Configs SLOT_0_CONFIGS =
             new Slot0Configs()
-                    .withKP(0.1)
+                    .withKP(0)
                     .withKI(0)
                     .withKD(0)
                     .withKG(0)
@@ -34,8 +34,8 @@ public class ArmConfig {
 
     static final MotionMagicConfigs motionMagicConfigs =
             new MotionMagicConfigs()
-                    .withMotionMagicCruiseVelocity(4)
-                    .withMotionMagicAcceleration(3)
+                    .withMotionMagicCruiseVelocity(0)
+                    .withMotionMagicAcceleration(0)
                     .withMotionMagicJerk(0);
 
     static final TalonFXConfiguration talonFXConfiguration =
