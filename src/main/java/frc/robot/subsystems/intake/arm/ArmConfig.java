@@ -6,7 +6,7 @@ import frc.robot.Robot;
 
 public class ArmConfig {
     static final int ARM_MOTOR_ID = 10;
-    static final int ARM_CANCODER_ID = 11;
+    static final int ARM_CANCODER_ID = 10;
 
     static final double MAGNET_OFFSET = 0;
     static final double GEAR_RATIO = 0;
