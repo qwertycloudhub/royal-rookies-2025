@@ -1,247 +1,351 @@
 package frc.robot.subsystems.drivetrain;
 
+import static edu.wpi.first.units.Units.Second;
+import static edu.wpi.first.units.Units.Volts;
+
+import com.ctre.phoenix6.SignalLogger;
 import com.ctre.phoenix6.Utils;
-import com.ctre.phoenix6.configs.CurrentLimitsConfigs;
-import com.ctre.phoenix6.configs.VoltageConfigs;
+import com.ctre.phoenix6.hardware.CANcoder;
 import com.ctre.phoenix6.swerve.SwerveDrivetrainConstants;
 import com.ctre.phoenix6.swerve.SwerveModuleConstants;
 import com.ctre.phoenix6.swerve.SwerveRequest;
 import com.pathplanner.lib.auto.AutoBuilder;
-import com.pathplanner.lib.commands.PathPlannerAuto;
 import com.pathplanner.lib.config.PIDConstants;
+import com.pathplanner.lib.config.RobotConfig;
+import com.pathplanner.lib.controllers.PPHolonomicDriveController;
+import edu.wpi.first.epilogue.Logged;
+import edu.wpi.first.epilogue.NotLogged;
+import edu.wpi.first.math.Matrix;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
 import edu.wpi.first.math.kinematics.SwerveDriveKinematics;
-import edu.wpi.first.math.kinematics.SwerveModuleState;
-import edu.wpi.first.math.util.Units;
-import edu.wpi.first.networktables.NetworkTableInstance;
-import edu.wpi.first.networktables.StructArrayPublisher;
+import edu.wpi.first.math.numbers.N1;
+import edu.wpi.first.math.numbers.N3;
+import edu.wpi.first.units.measure.AngularVelocity;
 import edu.wpi.first.wpilibj.DriverStation;
+import edu.wpi.first.wpilibj.DriverStation.Alliance;
 import edu.wpi.first.wpilibj.Notifier;
 import edu.wpi.first.wpilibj.RobotController;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Subsystem;
-import frc.robot.constants.Constants;
-import frc.robot.subsystems.drivetrain.generated.TunerConstants;
-import frc.robot.util.RobotDataPublisher;
-
+import edu.wpi.first.wpilibj2.command.button.Trigger;
+import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
+import java.io.IOException;
 import java.util.function.Supplier;
+import org.json.simple.parser.ParseException;
 
 /**
- * Class that extends the Phoenix SwerveDrivetrain class and implements subsystem
- * so it can be used in command-based projects easily.
+ * Class that extends the Phoenix 6 SwerveDrivetrain class and implements Subsystem so it can easily
+ * be used in command-based projects.
  */
-public class CommandSwerveDrivetrain extends TunerConstants.TunerSwerveDrivetrain implements Subsystem {
+@Logged
+public class CommandSwerveDrivetrain extends TunerConstants.TunerSwerveDrivetrain
+        implements Subsystem {
     private static final double kSimLoopPeriod = 0.005; // 5 ms
-    private final Rotation2d BluePerspectiveRotation = Rotation2d.fromDegrees(0);
-    private final Rotation2d RedPerspectiveRotation = Rotation2d.fromDegrees(180);
-//    private final SwerveRequest.ApplyChassisSpeeds AutoReq = new SwerveRequest.ApplyChassisSpeeds();
-    private StructArrayPublisher<SwerveModuleState> publisher;
     private Notifier m_simNotifier = null;
     private double m_lastSimTime;
-    private boolean hasAppliedPerspective = false;
-    public static final double SUPPLY_CURRENT_LIMIT = 60;
-    public static final boolean SUPPLY_CURRENT_LIMIT_ENABLE = true;
-    public static final double SUPPLY_CURRENT_LIMIT_CURRENT_THRESHOLD = 65;
-    public static final double SUPPLY_CURRENT_LIMIT_TIME_THRESHOLD = 0.1;
+    RobotConfig config;
+    @NotLogged SwerveDriveKinematics m_kinematics;
 
-    public static final double PEAK_FORWARD_VOLTAGE = 12.0;
-    public static final double PEAK_REVERSE_VOLTAGE = -12.0;
+    public final Trigger zeroedWheels =
+            new Trigger(() -> isWheelZeroed(getCANcoder(0)))
+                    .and(() -> isWheelZeroed(getCANcoder(1)))
+                    .and(() -> isWheelZeroed(getCANcoder(2)))
+                    .and(() -> isWheelZeroed(getCANcoder(3)));
 
-    public static final double SWERVE_X_REDUCTION = 1.0 / 6.75;
-    public static final double WHEEL_DIAMETER = Units.inchesToMeters(4); //0.1016
+    /* Blue alliance sees forward as 0 degrees (toward red alliance wall) */
+    private static final Rotation2d kBlueAlliancePerspectiveRotation = Rotation2d.kZero;
+    /* Red alliance sees forward as 180 degrees (toward blue alliance wall) */
+    private static final Rotation2d kRedAlliancePerspectiveRotation = Rotation2d.k180deg;
+    /* Keep track if we've ever applied the operator perspective before or not */
+    private boolean m_hasAppliedOperatorPerspective = false;
 
-    public static final double MaFxAngularRate = 1.5 * Math.PI; // 3/4 of a rotation per second max angular velocity
+    /* Swerve requests to apply during SysId characterization */
+    private final SwerveRequest.SysIdSwerveTranslation m_translationCharacterization =
+            new SwerveRequest.SysIdSwerveTranslation();
+    private final SwerveRequest.SysIdSwerveSteerGains m_steerCharacterization =
+            new SwerveRequest.SysIdSwerveSteerGains();
+    private final SwerveRequest.SysIdSwerveRotation m_rotationCharacterization =
+            new SwerveRequest.SysIdSwerveRotation();
 
-    public static final double MAX_VELOCITY_METERS_PER_SECOND = 6380.0 / 60.0 * SWERVE_X_REDUCTION * WHEEL_DIAMETER * Math.PI; //placeholder
+    @Logged(name = "spin")
+    public AngularVelocity getSpin() {
+        return this.getPigeon2().getAngularVelocityZWorld().getValue();
+    }
 
-    private static final double DRIVETRAIN_WHEELBASE_METERS = Units.inchesToMeters(22.25); //PLACEHOLDER
-    private static final double DRIVETRAIN_TRACKWIDTH_METERS = Units.inchesToMeters(22.25); //PLACEHOLDER
+    public boolean isMotionBlur() {
+        return getSpin().gte(TunerConstants.MAX_BLUR_SPEED);
+    }
 
-    public static final SwerveDriveKinematics DRIVE_KINEMATICS =
-            new SwerveDriveKinematics(
-                    // Front left
-                    new Translation2d(DRIVETRAIN_WHEELBASE_METERS / 2.0,
-                            DRIVETRAIN_TRACKWIDTH_METERS / 2.0),
-                    // Front right
-                    new Translation2d(DRIVETRAIN_WHEELBASE_METERS / 2.0,
-                            -DRIVETRAIN_TRACKWIDTH_METERS / 2.0),
-                    // Back left
-                    new Translation2d(-DRIVETRAIN_WHEELBASE_METERS / 2.0,
-                            DRIVETRAIN_TRACKWIDTH_METERS / 2.0),
-                    // Back right
-                    new Translation2d(-DRIVETRAIN_WHEELBASE_METERS / 2.0,
-                            -DRIVETRAIN_TRACKWIDTH_METERS / 2.0)
-            );
+    private final SwerveRequest.ApplyRobotSpeeds AutoReq = new SwerveRequest.ApplyRobotSpeeds();
 
-    private final RobotDataPublisher<Pose2d> posePublisher = new RobotDataPublisher<>();
+    /* SysId routine for characterizing translation. This is used to find PID gains for the drive motors. */
+    private final SysIdRoutine m_sysIdRoutineTranslation =
+            new SysIdRoutine(
+                    new SysIdRoutine.Config(
+                            null, // Use default ramp rate (1 V/s)
+                            Volts.of(4), // Reduce dynamic step voltage to 4 V to prevent brownout
+                            null, // Use default timeout (10 s)
+                            // Log state with SignalLogger class
+                            state ->
+                                    SignalLogger.writeString(
+                                            "SysIdTranslation_State", state.toString())),
+                    new SysIdRoutine.Mechanism(
+                            output -> setControl(m_translationCharacterization.withVolts(output)),
+                            null,
+                            this));
 
-    public CommandSwerveDrivetrain(SwerveDrivetrainConstants driveTrainConstants, SwerveModuleConstants... modules) {
-        super(driveTrainConstants, modules);
-//        configurePathPlanner();
-//
-//        setDriveCurrentLimits();
-//        setDriveVoltageLimits();
-//        setAzimuthCurrentLimits();
-//        setAzimuthVoltageLimits();
+    /* SysId routine for characterizing steer. This is used to find PID gains for the steer motors. */
+    private final SysIdRoutine m_sysIdRoutineSteer =
+            new SysIdRoutine(
+                    new SysIdRoutine.Config(
+                            null, // Use default ramp rate (1 V/s)
+                            Volts.of(7), // Use dynamic voltage of 7 V
+                            null, // Use default timeout (10 s)
+                            // Log state with SignalLogger class
+                            state ->
+                                    SignalLogger.writeString("SysIdSteer_State", state.toString())),
+                    new SysIdRoutine.Mechanism(
+                            volts -> setControl(m_steerCharacterization.withVolts(volts)),
+                            null,
+                            this));
 
-        publisher = NetworkTableInstance.getDefault()
-                .getStructArrayTopic("SwerveStates", SwerveModuleState.struct).publish();
+    /*
+     * SysId routine for characterizing rotation.
+     * This is used to find PID gains for the FieldCentricFacingAngle HeadingController.
+     * See the documentation of SwerveRequest.SysIdSwerveRotation for info on importing the log to SysId.
+     */
+    private final SysIdRoutine m_sysIdRoutineRotation =
+            new SysIdRoutine(
+                    new SysIdRoutine.Config(
+                            /* This is in radians per second², but SysId only supports "volts per second" */
+                            Volts.of(Math.PI / 6).per(Second),
+                            /* This is in radians per second, but SysId only supports "volts" */
+                            Volts.of(Math.PI),
+                            null, // Use default timeout (10 s)
+                            // Log state with SignalLogger class
+                            state ->
+                                    SignalLogger.writeString(
+                                            "SysIdRotation_State", state.toString())),
+                    new SysIdRoutine.Mechanism(
+                            output -> {
+                                /* output is actually radians per second, but SysId only supports "volts" */
+                                setControl(
+                                        m_rotationCharacterization.withRotationalRate(
+                                                output.in(Volts)));
+                                /* also log the requested output for SysId */
+                                SignalLogger.writeDouble("Rotational_Rate", output.in(Volts));
+                            },
+                            null,
+                            this));
 
+    /* The SysId routine to test */
+    private SysIdRoutine m_sysIdRoutineToApply = m_sysIdRoutineRotation;
+    public final PPHolonomicDriveController driveController =
+            new PPHolonomicDriveController(
+                    new PIDConstants(10.0, 0.0, 0.0), new PIDConstants(7.0, 0.0, 0.0));
+
+
+    public ChassisSpeeds getChassisSpeeds() {
+        return m_kinematics.toChassisSpeeds(getState().ModuleStates);
+    }
+
+    public CommandSwerveDrivetrain(
+            SwerveDrivetrainConstants drivetrainConstants,
+            SwerveModuleConstants<?, ?, ?>... modules) {
+        super(drivetrainConstants, modules);
+        if (Utils.isSimulation()) {
+            startSimThread();
+        }
+        // registerTelemetry(TunerConstants.logger::telemeterize);
+
+        {
+            try {
+                config = RobotConfig.fromGUISettings();
+                m_kinematics = new SwerveDriveKinematics(config.moduleLocations);
+
+            } catch (IOException | ParseException e) {
+                throw new RuntimeException(e);
+            }
+
+            AutoBuilder.configure(
+                    () -> this.getState().Pose,
+                    this::resetPose,
+                    this::getChassisSpeeds,
+                    (ChassisSpeeds speeds) -> this.setControl(AutoReq.withSpeeds(speeds)),
+                    driveController,
+                    config,
+                    () ->
+                            DriverStation.getAlliance()
+                                    .filter(value -> value == Alliance.Red)
+                                    .isPresent(),
+                    this);
+        }
+    }
+
+    /**
+     * Constructs a CTRE SwerveDrivetrain using the specified constants.
+     *
+     * <p>This constructs the underlying hardware devices, so users should not construct the devices
+     * themselves. If they need the devices, they can access them through getters in the classes.
+     *
+     * @param drivetrainConstants Drivetrain-wide constants for the swerve drive
+     * @param odometryUpdateFrequency The frequency to run the odometry loop. If unspecified or set
+     *     to 0 Hz, this is 250 Hz on CAN FD, and 100 Hz on CAN 2.0.
+     * @param modules Constants for each specific module
+     */
+    public CommandSwerveDrivetrain(
+            SwerveDrivetrainConstants drivetrainConstants,
+            double odometryUpdateFrequency,
+            SwerveModuleConstants<?, ?, ?>... modules) {
+        super(drivetrainConstants, odometryUpdateFrequency, modules);
         if (Utils.isSimulation()) {
             startSimThread();
         }
     }
 
-//    private void configurePathPlanner() {
-//        double driveRad = 0;
-//        for (var moduleLocation : m_moduleLocations) {
-//            driveRad = Math.max(driveRad, moduleLocation.getNorm());
-//        }
-//
-//        AutoBuilder.configureHolonomic(
-//                () -> this.getState().Pose,
-//                this::seedFieldCentric,
-//                this::getChassisSpeeds,
-//                (speeds) -> this.setControl(AutoReq.withSpeeds(speeds)),
-//                new HolonomicPathFollowerConfig(
-//                        new PIDConstants(10, 0, 0),
-//                        new PIDConstants(10, 0, 0),
-//                        TunerConstants.kSpeedAt12Volts,
-//                        driveRad,
-//                        new ReplanningConfig()
-//                ),
-//                () -> {
-//                    var alliance = DriverStation.getAlliance();
-//                    if (alliance.isPresent()) {
-//                        return alliance.get() == DriverStation.Alliance.Red;
-//                    }
-//                    return false;
-//                },
-//
-//                this);
-//    }
+    /**
+     * Constructs a CTRE SwerveDrivetrain using the specified constants.
+     *
+     * <p>This constructs the underlying hardware devices, so users should not construct the devices
+     * themselves. If they need the devices, they can access them through getters in the classes.
+     *
+     * @param drivetrainConstants Drivetrain-wide constants for the swerve drive
+     * @param odometryUpdateFrequency The frequency to run the odometry loop. If unspecified or set
+     *     to 0 Hz, this is 250 Hz on CAN FD, and 100 Hz on CAN 2.0.
+     * @param odometryStandardDeviation The standard deviation for odometry calculation in the form
+     *     [x, y, theta]ᵀ, with units in meters and radians
+     * @param visionStandardDeviation The standard deviation for vision calculation in the form [x,
+     *     y, theta]ᵀ, with units in meters and radians
+     * @param modules Constants for each specific module
+     */
+    public CommandSwerveDrivetrain(
+            SwerveDrivetrainConstants drivetrainConstants,
+            double odometryUpdateFrequency,
+            Matrix<N3, N1> odometryStandardDeviation,
+            Matrix<N3, N1> visionStandardDeviation,
+            SwerveModuleConstants<?, ?, ?>... modules) {
+        super(
+                drivetrainConstants,
+                odometryUpdateFrequency,
+                odometryStandardDeviation,
+                visionStandardDeviation,
+                modules);
+        if (Utils.isSimulation()) {
+            startSimThread();
+        }
+    }
+
+    private boolean isWheelZeroed(CANcoder wheel) {
+        double position = wheel.getPosition().refresh().getValueAsDouble();
+        return position >= 0;
+    }
+
 
     public Command applyRequest(Supplier<SwerveRequest> requestSupplier) {
         return run(() -> this.setControl(requestSupplier.get()));
     }
 
-    public Command getAutoPath(String pathName) {
-        return new PathPlannerAuto(pathName);
+    /**
+     * Runs the SysId Quasistatic test in the given direction for the routine specified by {@link
+     * #m_sysIdRoutineToApply}.
+     *
+     * @param direction Direction of the SysId Quasistatic test
+     * @return Command to run
+     */
+    public Command sysIdQuasistatic(SysIdRoutine.Direction direction) {
+        return m_sysIdRoutineToApply.quasistatic(direction);
     }
 
-//    public ChassisSpeeds getChassisSpeeds() {
-//        return m_kinematics.toChassisSpeeds(getState().ModuleStates);
-//    }
+    /**
+     * Runs the SysId Dynamic test in the given direction for the routine specified by {@link
+     * #m_sysIdRoutineToApply}.
+     *
+     * @param direction Direction of the SysId Dynamic test
+     * @return Command to run
+     */
+    public Command sysIdDynamic(SysIdRoutine.Direction direction) {
+        return m_sysIdRoutineToApply.dynamic(direction);
+    }
+
+    @Override
+    public void periodic() {
+        /*
+         * Periodically try to apply the operator perspective.
+         * If we haven't applied the operator perspective before, then we should apply it regardless of DS state.
+         * This allows us to correct the perspective in case the robot code restarts mid-match.
+         * Otherwise, only check and apply the operator perspective if the DS is disabled.
+         * This ensures driving behavior doesn't change until an explicit disable event occurs during testing.
+         */
+        if (!m_hasAppliedOperatorPerspective || DriverStation.isDisabled()) {
+            DriverStation.getAlliance()
+                    .ifPresent(
+                            allianceColor -> {
+                                setOperatorPerspectiveForward(
+                                        allianceColor == Alliance.Red
+                                                ? kRedAlliancePerspectiveRotation
+                                                : kBlueAlliancePerspectiveRotation);
+                                m_hasAppliedOperatorPerspective = true;
+                            });
+        }
+    }
 
     private void startSimThread() {
         m_lastSimTime = Utils.getCurrentTimeSeconds();
 
         /* Run simulation at a faster rate so PID gains behave more reasonably */
-        m_simNotifier = new Notifier(() -> {
-            final double currentTime = Utils.getCurrentTimeSeconds();
-            double deltaTime = currentTime - m_lastSimTime;
-            m_lastSimTime = currentTime;
+        m_simNotifier =
+                new Notifier(
+                        () -> {
+                            final double currentTime = Utils.getCurrentTimeSeconds();
+                            double deltaTime = currentTime - m_lastSimTime;
+                            m_lastSimTime = currentTime;
 
-            /* use the measured time delta, get battery voltage from WPILib */
-            updateSimState(deltaTime, RobotController.getBatteryVoltage());
-        });
+                            /* use the measured time delta, get battery voltage from WPILib */
+                            updateSimState(deltaTime, RobotController.getBatteryVoltage());
+                        });
         m_simNotifier.startPeriodic(kSimLoopPeriod);
     }
 
-//    public void setDriveCurrentLimits() {
-//        var currentLimitConfigs = new CurrentLimitsConfigs();
-//
-//        for (var module : Modules) {
-//            var currentConfig = module.getDriveMotor().getConfigurator();
-//            currentConfig.refresh(currentLimitConfigs);
-//
-//            currentLimitConfigs.SupplyCurrentLimit = SUPPLY_CURRENT_LIMIT;
-//            currentLimitConfigs.SupplyCurrentLimitEnable = SUPPLY_CURRENT_LIMIT_ENABLE;
-////            currentLimitConfigs.SupplyCurrentThreshold = SUPPLY_CURRENT_LIMIT_CURRENT_THRESHOLD;
-////            currentLimitConfigs.SupplyTimeThreshold = SUPPLY_CURRENT_LIMIT_TIME_THRESHOLD;
-//
-//            currentConfig.apply(currentLimitConfigs);
-//        }
-//    }
-//
-//    public void setAzimuthCurrentLimits() {
-//        var currentLimitConfigs = new CurrentLimitsConfigs();
-//
-//        for (var module : Modules) {
-//            var currentConfig = module.getSteerMotor().getConfigurator();
-//            currentConfig.refresh(currentLimitConfigs);
-//
-//            currentLimitConfigs.SupplyCurrentLimit = SUPPLY_CURRENT_LIMIT;
-//            currentLimitConfigs.SupplyCurrentLimitEnable = SUPPLY_CURRENT_LIMIT_ENABLE;
-//            currentLimitConfigs.SupplyCurrentThreshold = SUPPLY_CURRENT_LIMIT_CURRENT_THRESHOLD;
-//            currentLimitConfigs.SupplyTimeThreshold = SUPPLY_CURRENT_LIMIT_TIME_THRESHOLD;
-//
-//            currentConfig.apply(currentLimitConfigs);
-//        }
-//    }
-//
-//    public void setDriveVoltageLimits() {
-//        var voltageLimitConfigs = new VoltageConfigs();
-//
-//        for (var module : Modules) {
-//            var currentConfig = module.getDriveMotor().getConfigurator();
-//
-//            currentConfig.refresh(voltageLimitConfigs);
-//
-//            voltageLimitConfigs.PeakForwardVoltage = PEAK_FORWARD_VOLTAGE;
-//            voltageLimitConfigs.PeakReverseVoltage = PEAK_REVERSE_VOLTAGE;
-//
-//            currentConfig.apply(voltageLimitConfigs);
-//        }
-//    }
-//
-//    public void setAzimuthVoltageLimits() {
-//        var voltageLimitConfigs = new VoltageConfigs();
-//
-//        for (var module : Modules) {
-//            var currentConfig = module.getSteerMotor().getConfigurator();
-//
-//            currentConfig.refresh(voltageLimitConfigs);
-//
-//            voltageLimitConfigs.PeakForwardVoltage = PEAK_FORWARD_VOLTAGE;
-//            voltageLimitConfigs.PeakReverseVoltage = PEAK_REVERSE_VOLTAGE;
-//
-//            currentConfig.apply(voltageLimitConfigs);
-//        }
-//    }
-
+    /**
+     * Adds a vision measurement to the Kalman Filter. This will correct the odometry pose estimate
+     * while still accounting for measurement noise.
+     *
+     * @param visionRobotPoseMeters The pose of the robot as measured by the vision camera.
+     * @param timestampSeconds The timestamp of the vision measurement in seconds.
+     */
     @Override
-    public void periodic() {
-        publisher.set(super.getState().ModuleStates);
-        if (!hasAppliedPerspective || DriverStation.isDisabled()) {
-            DriverStation.getAlliance().ifPresent((allianceColor) -> {
-                this.setOperatorPerspectiveForward(
-                        allianceColor == DriverStation.Alliance.Red ? RedPerspectiveRotation
-                                : BluePerspectiveRotation);
-                hasAppliedPerspective = true;
-            });
-        }
-
-
-        Pose2d speakerPose = DriverStation.getAlliance().orElse(DriverStation.Alliance.Blue).equals(DriverStation.Alliance.Blue)
-                ? new Pose2d(0.0, 5.55, Rotation2d.fromRotations(0))
-                : new Pose2d(0.0, 2.45, Rotation2d.fromRotations(0));
-
-        Pose2d robotPose = this.getState().Pose;
-        posePublisher.publish(robotPose);
-        Pose2d relativeSpeaker = robotPose.relativeTo(speakerPose);
-        double distance = relativeSpeaker.getTranslation().getNorm();
-        SmartDashboard.putNumber("distance", distance);
+    public void addVisionMeasurement(Pose2d visionRobotPoseMeters, double timestampSeconds) {
+        super.addVisionMeasurement(
+                visionRobotPoseMeters, Utils.fpgaToCurrentTime(timestampSeconds));
     }
 
-    public RobotDataPublisher<Pose2d> observablePose() {
-        return posePublisher;
+    /**
+     * Adds a vision measurement to the Kalman Filter. This will correct the odometry pose estimate
+     * while still accounting for measurement noise.
+     *
+     * <p>Note that the vision measurement standard deviations passed into this method will continue
+     * to apply to future measurements until a subsequent call to {@link
+     * #setVisionMeasurementStdDevs(Matrix)} or this method.
+     *
+     * @param visionRobotPoseMeters The pose of the robot as measured by the vision camera.
+     * @param timestampSeconds The timestamp of the vision measurement in seconds.
+     * @param visionMeasurementStdDevs Standard deviations of the vision pose measurement in the
+     *     form [x, y, theta]ᵀ, with units in meters and radians.
+     */
+    @Override
+    public void addVisionMeasurement(
+            Pose2d visionRobotPoseMeters,
+            double timestampSeconds,
+            Matrix<N3, N1> visionMeasurementStdDevs) {
+        super.addVisionMeasurement(
+                visionRobotPoseMeters,
+                Utils.fpgaToCurrentTime(timestampSeconds),
+                visionMeasurementStdDevs);
+    }
+
+    private CANcoder getCANcoder(int id) {
+        return getModule(id).getEncoder();
     }
 }
-
-
-
