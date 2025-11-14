@@ -9,6 +9,7 @@ import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.robot.constants.Constants;
+import frc.robot.subsystems.indexer.IndexerSubsystem;
 import frc.robot.subsystems.intake.arm.ArmConfig;
 import frc.robot.subsystems.intake.arm.ArmSubsystem;
 import frc.robot.subsystems.intake.grabber.IntakeConfig;
@@ -25,6 +26,7 @@ public class RobotContainer {
     CommandXboxController primary;
     final ArmSubsystem arm;
     final IntakeSubsystem intake;
+    final IndexerSubsystem indexer;
 
     /** The container for the robot. Contains subsystems, OI devices, and commands. */
     public RobotContainer() {
@@ -32,6 +34,7 @@ public class RobotContainer {
         arm = new ArmSubsystem();
         intake = new IntakeSubsystem();
         configureBindings();
+        indexer = new IndexerSubsystem();
     }
 
 
@@ -41,6 +44,8 @@ public class RobotContainer {
 
         primary.rightBumper().whileTrue(intake.roll(IntakeConfig.rollInSpeed));
         primary.x().whileTrue(intake.roll(IntakeConfig.rollOutSpeed));
+
+        //guh add the indexer part here
     }
 
 
