@@ -7,13 +7,15 @@ package frc.robot;
 
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
-import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.robot.constants.Constants;
+import frc.robot.subsystems.indexer.IndexerConfig;
 import frc.robot.subsystems.indexer.IndexerSubsystem;
 import frc.robot.subsystems.intake.arm.ArmConfig;
 import frc.robot.subsystems.intake.arm.ArmSubsystem;
 import frc.robot.subsystems.intake.grabber.IntakeConfig;
 import frc.robot.subsystems.intake.grabber.IntakeSubsystem;
+import frc.robot.subsystems.shooter.ShooterConfig;
+import frc.robot.subsystems.shooter.ShooterSubsystem;
 
 /**
  * This class is where the bulk of the robot should be declared. Since Command-based is a
@@ -27,25 +29,37 @@ public class RobotContainer {
     final ArmSubsystem arm;
     final IntakeSubsystem intake;
     final IndexerSubsystem indexer;
+    final ShooterSubsystem shooter;
 
     /** The container for the robot. Contains subsystems, OI devices, and commands. */
     public RobotContainer() {
         primary = new CommandXboxController(Constants.PRIMARY_CONTROLLER_PORT);
         arm = new ArmSubsystem();
         intake = new IntakeSubsystem();
-        configureBindings();
         indexer = new IndexerSubsystem();
+        shooter = new ShooterSubsystem();
+        configureBindings();
     }
 
 
     private void configureBindings() {
         primary.leftBumper().onTrue(arm.moveTo(ArmConfig.ArmSetpoints.DOWN));
+
+        primary.rightBumper().whileTrue(intake.roll(IntakeConfig.ROLL_IN)
+                .alongWith(intake.getBeamBreak() ?
+                        indexer.roll(IndexerConfig.STORE_SPEED).unless(shooter.ballPresentTrigger)
+                        : indexer.stop()));
+
+        primary.leftTrigger().whileTrue(shooter.roll(ShooterConfig.SHOOT_SPEED)); //TODO: add auto align mr dumdum
+
+        primary.rightTrigger().whileTrue(indexer.roll(IndexerConfig.INDEX_SPEED));
+
+        primary.x().whileTrue(indexer.roll(IndexerConfig.INDEX_EJECT) //eject button for hams
+                .alongWith(intake.roll(IntakeConfig.EJECT_SPEED))
+                .alongWith(shooter.roll(ShooterConfig.ROLL_BACK_SPEED)));
+
         primary.b().onTrue(arm.moveTo(ArmConfig.ArmSetpoints.STOWED));
 
-        primary.rightBumper().whileTrue(intake.roll(IntakeConfig.rollInSpeed));
-        primary.x().whileTrue(intake.roll(IntakeConfig.rollOutSpeed));
-
-        //guh add the indexer part here
     }
 
 

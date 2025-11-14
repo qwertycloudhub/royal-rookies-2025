@@ -18,8 +18,8 @@ public class IndexerSubsystem extends SubsystemBase {
         indexerMotor.set(val);
     }
 
-    private void stop(){
-        indexerMotor.stopMotor();
+    public Command stop(){
+        return runOnce(() -> indexerMotor.stopMotor());
     }
 
     public Command roll(double val){
