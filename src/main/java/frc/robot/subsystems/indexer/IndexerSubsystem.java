@@ -10,14 +10,8 @@ import frc.robot.constants.Constants;
 public class IndexerSubsystem extends SubsystemBase {
     private final TalonFX indexerMotor;
 
-
-
     public IndexerSubsystem() {
         indexerMotor = new TalonFX(IndexerConfig.INDEXER_MOTOR_ID, Constants.TalonFXConstants.CANIVORE_NAME);
-    }
-
-    public double getBeamBreak(){
-        return indexerMotor.get();
     }
 
     private void setVal(double val){
@@ -25,11 +19,10 @@ public class IndexerSubsystem extends SubsystemBase {
     }
 
     private void stop(){
-
         indexerMotor.stopMotor();
     }
 
-    public Command rollmotor(double val){
+    public Command roll(double val){
         return startEnd(() -> setVal(val), this::stop);
     }
 
