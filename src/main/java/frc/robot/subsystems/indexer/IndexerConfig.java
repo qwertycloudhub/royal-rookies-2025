@@ -5,5 +5,4 @@ public class IndexerConfig {
     public static final double INDEX_SPEED = 0.0;
     public static final double STORE_SPEED = 0.0;
     public static final double INDEX_EJECT = 0.0;
-
 }

@@ -8,6 +8,7 @@ public class ShooterConfig {
 
     public static final double SHOOT_SPEED = 0.0;
     public static final double ROLL_BACK_SPEED = 0.0;
+
     public static final double SHOOTER_P = 0.0;
     public static final double SHOOTER_S = 0.0;
     public static final double SHOOTER_I = 0.0;
