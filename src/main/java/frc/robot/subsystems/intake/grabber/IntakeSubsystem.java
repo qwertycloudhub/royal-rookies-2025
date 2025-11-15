@@ -1,5 +1,6 @@
 package frc.robot.subsystems.intake.grabber;
 
+import com.ctre.phoenix6.controls.MotionMagicVelocityVoltage;
 import com.ctre.phoenix6.hardware.TalonFX;
 import edu.wpi.first.wpilibj.DigitalInput;
 import edu.wpi.first.wpilibj2.command.Command;
@@ -16,23 +17,21 @@ public class IntakeSubsystem extends SubsystemBase {
         grabberMotor = new TalonFX(IntakeConfig.GRABBER_MOTOR_ID, Constants.TalonFXConstants.CANIVORE_NAME);
         beamBreak = new DigitalInput(2);
         ballPresentTrigger = new Trigger(this::getBeamBreak);
-
     }
 
-    public boolean getBeamBreak(){
+    public boolean getBeamBreak() {
         return beamBreak.get();
     }
 
-    private void setVel(double vel){
-        grabberMotor.set(vel);
+    private void setMotionMagicVelocity(double velocity) {
+        grabberMotor.set(new MotionMagicVelocityVoltage(velocity).Velocity);
     }
 
-    private void stop(){
+    private void stop() {
         grabberMotor.stopMotor();
     }
 
-    public Command roll(double vel){
-        return startEnd(() -> setVel(vel), this::stop);
+    public Command roll(double velocity) {
+        return startEnd(() -> setMotionMagicVelocity(velocity), this::stop);
     }
 }
-
