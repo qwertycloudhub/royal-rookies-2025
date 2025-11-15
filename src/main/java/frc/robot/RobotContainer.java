@@ -8,6 +8,7 @@ package frc.robot;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import frc.robot.constants.Constants;
+import frc.robot.subsystems.climber.ClimberConfig;
 import frc.robot.subsystems.climber.ClimberSubsystem;
 import frc.robot.subsystems.indexer.IndexerConfig;
 import frc.robot.subsystems.indexer.IndexerSubsystem;
@@ -62,6 +63,9 @@ public class RobotContainer {
                 .alongWith(shooter.roll(ShooterConfig.ROLL_BACK_SPEED)));
 
         primary.b().onTrue(arm.moveTo(ArmConfig.ArmSetpoints.STOWED));
+
+        primary.y().onTrue(climber.goTo(ClimberConfig.ClimberSetpoints.STOWED));
+        primary.a().whileTrue(climber.manualMove(ClimberConfig.ClimberSpeeds.MANUAL_CLIMB_SPEED));
 
     }
 

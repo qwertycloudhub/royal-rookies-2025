@@ -1,5 +1,6 @@
 package frc.robot.subsystems.climber;
 
+import com.ctre.phoenix6.controls.Follower;
 import com.ctre.phoenix6.controls.MotionMagicVoltage;
 import com.ctre.phoenix6.hardware.TalonFX;
 import edu.wpi.first.wpilibj2.command.Command;
@@ -17,7 +18,7 @@ public class ClimberSubsystem extends SubsystemBase {
         primaryMotor = new TalonFX(ClimberConfig.PRIMARY_MOTOR_ID);
         secondaryMotor = new TalonFX(ClimberConfig.SECONDARY_MOTOR_ID);
 
-        secondaryMotor.setControl(primaryMotor.getAppliedControl());
+        secondaryMotor.setControl(new Follower(primaryMotor.getDeviceID(), true));
     }
 
     private void motionMagicTo(double pos) {
