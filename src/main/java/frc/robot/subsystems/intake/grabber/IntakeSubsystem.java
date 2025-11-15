@@ -9,9 +9,10 @@ import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.robot.constants.Constants;
 
 public class IntakeSubsystem extends SubsystemBase {
+
     private final TalonFX grabberMotor;
     private final DigitalInput beamBreak;
-    public Trigger ballPresentTrigger;
+    public final Trigger ballPresentTrigger;
 
     public IntakeSubsystem() {
         grabberMotor = new TalonFX(IntakeConfig.GRABBER_MOTOR_ID, Constants.TalonFXConstants.CANIVORE_NAME);
@@ -23,8 +24,8 @@ public class IntakeSubsystem extends SubsystemBase {
         return beamBreak.get();
     }
 
-    private void setMotionMagicVelocity(double velocity) {
-        grabberMotor.set(new MotionMagicVelocityVoltage(velocity).Velocity);
+    private void setVelocity(double velocity) {
+        grabberMotor.setControl(new MotionMagicVelocityVoltage(velocity));
     }
 
     private void stop() {
@@ -32,6 +33,9 @@ public class IntakeSubsystem extends SubsystemBase {
     }
 
     public Command roll(double velocity) {
-        return startEnd(() -> setMotionMagicVelocity(velocity), this::stop);
+        return startEnd(
+                () -> setVelocity(velocity),
+                this::stop
+        );
     }
 }

@@ -5,7 +5,7 @@ import static edu.wpi.first.units.Units.Seconds;
 import edu.wpi.first.hal.FRCNetComm;
 import edu.wpi.first.hal.HAL;
 
-import frc.robot.util.sim.MechanismsLogger;
+import frc.robot.subsystems.drivetrain.CommandSwerveDrivetrainLogger;
 
 public final class Epilogue {
   static {
@@ -17,7 +17,7 @@ public final class Epilogue {
 
   private static final EpilogueConfiguration config = new EpilogueConfiguration();
 
-  public static final MechanismsLogger mechanismsLogger = new MechanismsLogger();
+  public static final CommandSwerveDrivetrainLogger commandSwerveDrivetrainLogger = new CommandSwerveDrivetrainLogger();
 
   public static void configure(java.util.function.Consumer<EpilogueConfiguration> configurator) {
     configurator.accept(config);

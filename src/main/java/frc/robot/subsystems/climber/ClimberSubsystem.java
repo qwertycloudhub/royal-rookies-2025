@@ -5,7 +5,7 @@ import com.ctre.phoenix6.controls.MotionMagicVoltage;
 import com.ctre.phoenix6.hardware.TalonFX;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
-import frc.robot.subsystems.intake.arm.ArmConfig;
+import frc.robot.util.sim.Mechanisms;
 
 public class ClimberSubsystem extends SubsystemBase {
 
@@ -14,10 +14,13 @@ public class ClimberSubsystem extends SubsystemBase {
 
     private final MotionMagicVoltage mmRequest = new MotionMagicVoltage(0);
 
+    private final Mechanisms mechanisms = Mechanisms.getInstance();
+
     public ClimberSubsystem() {
         primaryMotor = new TalonFX(ClimberConfig.PRIMARY_MOTOR_ID);
         secondaryMotor = new TalonFX(ClimberConfig.SECONDARY_MOTOR_ID);
 
+        // Secondary follows primary
         secondaryMotor.setControl(new Follower(primaryMotor.getDeviceID(), true));
     }
 
@@ -33,11 +36,22 @@ public class ClimberSubsystem extends SubsystemBase {
         primaryMotor.stopMotor();
     }
 
-    public Command goTo(ClimberConfig.ClimberSetpoints position) {
-        return startEnd(() -> motionMagicTo(position.getPosition()), this::stop);
+    public Command goTo(ClimberConfig.ClimberSetpoints setpoint) {
+        return startEnd(
+                () -> motionMagicTo(setpoint.getPosition()),
+                this::stop
+        );
     }
 
     public Command manualMove(ClimberConfig.ClimberSpeeds speed) {
-        return startEnd(() -> manual(speed.getSpeed()), this::stop);
+        return startEnd(
+                () -> manual(speed.getSpeed()),
+                this::stop
+        );
+    }
+
+    @Override
+    public void periodic() {
+        mechanisms.updateClimber(primaryMotor.getPosition().getValueAsDouble());
     }
 }

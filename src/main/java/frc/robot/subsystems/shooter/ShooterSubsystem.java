@@ -15,7 +15,7 @@ public class ShooterSubsystem extends SubsystemBase {
     private final TalonFX kraken2;
 
     private final DigitalInput beamBreak;
-    public Trigger ballPresentTrigger;
+    public final Trigger ballPresentTrigger;
 
     private final MotionMagicVelocityVoltage mmRequest = new MotionMagicVelocityVoltage(0);
 
@@ -23,14 +23,15 @@ public class ShooterSubsystem extends SubsystemBase {
         kraken1 = new TalonFX(ShooterConfig.SHOOTER_MOTOR_ID_1);
         kraken2 = new TalonFX(ShooterConfig.SHOOTER_MOTOR_ID_2);
 
-        TalonFXConfiguration motor1Configuration = new TalonFXConfiguration();
-        motor1Configuration.Slot0 = ShooterConfig.SLOT_0_CONFIGS;
-        motor1Configuration.MotionMagic.MotionMagicCruiseVelocity = ShooterConfig.SHOOT_SPEED;
-        motor1Configuration.MotionMagic.MotionMagicAcceleration = ShooterConfig.MOTION_MAGIC_ACCELERATION;
+        TalonFXConfiguration config = new TalonFXConfiguration();
+        config.Slot0 = ShooterConfig.SLOT_0_CONFIGS;
+        config.MotionMagic.MotionMagicCruiseVelocity = ShooterConfig.SHOOT_SPEED;
+        config.MotionMagic.MotionMagicAcceleration = ShooterConfig.MOTION_MAGIC_ACCELERATION;
 
-        kraken1.getConfigurator().apply(motor1Configuration);
-        kraken2.getConfigurator().apply(motor1Configuration);
+        kraken1.getConfigurator().apply(config);
+        kraken2.getConfigurator().apply(config);
 
+        // Follower mode
         kraken2.setControl(new Follower(kraken1.getDeviceID(), true));
 
         beamBreak = new DigitalInput(3);
@@ -41,7 +42,7 @@ public class ShooterSubsystem extends SubsystemBase {
         return beamBreak.get();
     }
 
-    private void setVel(double vel) {
+    private void setVelocity(double vel) {
         kraken1.setControl(mmRequest.withVelocity(vel));
     }
 
@@ -51,6 +52,9 @@ public class ShooterSubsystem extends SubsystemBase {
     }
 
     public Command roll(double vel) {
-        return startEnd(() -> setVel(vel), this::stop);
+        return startEnd(
+                () -> setVelocity(vel),
+                this::stop
+        );
     }
 }
