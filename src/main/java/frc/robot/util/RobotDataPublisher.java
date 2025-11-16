@@ -29,7 +29,8 @@ public class RobotDataPublisher<T> {
         private final Consumer<O> consumer;
         private boolean accept = false;
 
-        private RobotDataSubscription(RobotDataPublisher<O> robotDataPublisher, Consumer<O> consumer) {
+        private RobotDataSubscription(
+                RobotDataPublisher<O> robotDataPublisher, Consumer<O> consumer) {
             this.robotDataPublisher = robotDataPublisher;
             this.consumer = consumer;
             robotDataPublisher.subscriptions.add(this);

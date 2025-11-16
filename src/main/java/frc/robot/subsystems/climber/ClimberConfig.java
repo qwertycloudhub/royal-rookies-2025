@@ -25,7 +25,7 @@ public class ClimberConfig {
 
         private final double speed;
 
-        ClimberSpeeds(double speed){
+        ClimberSpeeds(double speed) {
             this.speed = speed;
         }
 

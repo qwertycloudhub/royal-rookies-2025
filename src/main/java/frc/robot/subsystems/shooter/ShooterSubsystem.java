@@ -52,9 +52,6 @@ public class ShooterSubsystem extends SubsystemBase {
     }
 
     public Command roll(double vel) {
-        return startEnd(
-                () -> setVelocity(vel),
-                this::stop
-        );
+        return startEnd(() -> setVelocity(vel), this::stop);
     }
 }

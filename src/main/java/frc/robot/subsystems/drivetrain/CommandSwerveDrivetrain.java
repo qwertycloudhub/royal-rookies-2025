@@ -146,7 +146,6 @@ public class CommandSwerveDrivetrain extends TunerConstants.TunerSwerveDrivetrai
             new PPHolonomicDriveController(
                     new PIDConstants(10.0, 0.0, 0.0), new PIDConstants(7.0, 0.0, 0.0));
 
-
     public ChassisSpeeds getChassisSpeeds() {
         return m_kinematics.toChassisSpeeds(getState().ModuleStates);
     }
@@ -240,7 +239,6 @@ public class CommandSwerveDrivetrain extends TunerConstants.TunerSwerveDrivetrai
         double position = wheel.getPosition().refresh().getValueAsDouble();
         return position >= 0;
     }
-
 
     public Command applyRequest(Supplier<SwerveRequest> requestSupplier) {
         return run(() -> this.setControl(requestSupplier.get()));

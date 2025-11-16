@@ -17,10 +17,11 @@ public class ShooterConfig {
 
     public static final double MOTION_MAGIC_ACCELERATION = 0.0;
 
-    public static final Slot0Configs SLOT_0_CONFIGS = new Slot0Configs()
-            .withKS(SHOOTER_S)
-            .withKP(SHOOTER_P)
-            .withKI(SHOOTER_I)
-            .withKD(SHOOTER_D)
-            .withKV(SHOOTER_V);
+    public static final Slot0Configs SLOT_0_CONFIGS =
+            new Slot0Configs()
+                    .withKS(SHOOTER_S)
+                    .withKP(SHOOTER_P)
+                    .withKI(SHOOTER_I)
+                    .withKD(SHOOTER_D)
+                    .withKV(SHOOTER_V);
 }

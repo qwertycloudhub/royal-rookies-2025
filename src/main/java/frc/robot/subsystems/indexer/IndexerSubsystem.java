@@ -17,8 +17,12 @@ public class IndexerSubsystem extends SubsystemBase {
     public final Trigger ballPresentTrigger;
 
     public IndexerSubsystem() {
-        indexerMotor = new TalonFX(IndexerConfig.INDEXER_MOTOR_ID, Constants.TalonFXConstants.CANIVORE_NAME);
-        indexerMotorHigh = new TalonFX(IndexerConfig.INDEXER_MOTOR_ID, Constants.TalonFXConstants.CANIVORE_NAME);
+        indexerMotor =
+                new TalonFX(
+                        IndexerConfig.INDEXER_MOTOR_ID, Constants.TalonFXConstants.CANIVORE_NAME);
+        indexerMotorHigh =
+                new TalonFX(
+                        IndexerConfig.INDEXER_MOTOR_ID, Constants.TalonFXConstants.CANIVORE_NAME);
 
         beamBreak = new DigitalInput(6);
         ballPresentTrigger = new Trigger(this::getBeamBreak);
@@ -45,17 +49,11 @@ public class IndexerSubsystem extends SubsystemBase {
     }
 
     public Command roll(double velocity) {
-        return startEnd(
-                () -> setVelocity(velocity),
-                this::stopMotor
-        );
+        return startEnd(() -> setVelocity(velocity), this::stopMotor);
     }
 
     public Command rollHigh(double velocity) {
-        return startEnd(
-                () -> setVelocity(velocity),
-                this::stopMotorHigh
-        );
+        return startEnd(() -> setVelocity(velocity), this::stopMotorHigh);
     }
 
     public Command stop() {

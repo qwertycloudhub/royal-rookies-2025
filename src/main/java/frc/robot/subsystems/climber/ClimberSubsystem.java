@@ -37,17 +37,11 @@ public class ClimberSubsystem extends SubsystemBase {
     }
 
     public Command goTo(ClimberConfig.ClimberSetpoints setpoint) {
-        return startEnd(
-                () -> motionMagicTo(setpoint.getPosition()),
-                this::stop
-        );
+        return startEnd(() -> motionMagicTo(setpoint.getPosition()), this::stop);
     }
 
     public Command manualMove(ClimberConfig.ClimberSpeeds speed) {
-        return startEnd(
-                () -> manual(speed.getSpeed()),
-                this::stop
-        );
+        return startEnd(() -> manual(speed.getSpeed()), this::stop);
     }
 
     @Override

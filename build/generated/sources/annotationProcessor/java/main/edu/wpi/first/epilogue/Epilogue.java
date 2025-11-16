@@ -6,6 +6,7 @@ import edu.wpi.first.hal.FRCNetComm;
 import edu.wpi.first.hal.HAL;
 
 import frc.robot.subsystems.drivetrain.CommandSwerveDrivetrainLogger;
+import frc.robot.subsystems.vision.apriltag.impl.limelight.LimelightAprilTagSystemLogger;
 
 public final class Epilogue {
   static {
@@ -18,6 +19,7 @@ public final class Epilogue {
   private static final EpilogueConfiguration config = new EpilogueConfiguration();
 
   public static final CommandSwerveDrivetrainLogger commandSwerveDrivetrainLogger = new CommandSwerveDrivetrainLogger();
+  public static final LimelightAprilTagSystemLogger limelightAprilTagSystemLogger = new LimelightAprilTagSystemLogger();
 
   public static void configure(java.util.function.Consumer<EpilogueConfiguration> configurator) {
     configurator.accept(config);

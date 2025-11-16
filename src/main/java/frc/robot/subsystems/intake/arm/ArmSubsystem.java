@@ -34,10 +34,7 @@ public class ArmSubsystem extends SubsystemBase {
 
     public Command moveTo(ArmConfig.ArmSetpoints target) {
         double rotations = Units.degreesToRotations(target.getAngle());
-        return Commands.runOnce(
-                () -> armMotor.setControl(mmRequest.withPosition(rotations)),
-                this
-        );
+        return Commands.runOnce(() -> armMotor.setControl(mmRequest.withPosition(rotations)), this);
     }
 
     public Angle getCurrentPosition() {

@@ -15,7 +15,9 @@ public class IntakeSubsystem extends SubsystemBase {
     public final Trigger ballPresentTrigger;
 
     public IntakeSubsystem() {
-        grabberMotor = new TalonFX(IntakeConfig.GRABBER_MOTOR_ID, Constants.TalonFXConstants.CANIVORE_NAME);
+        grabberMotor =
+                new TalonFX(
+                        IntakeConfig.GRABBER_MOTOR_ID, Constants.TalonFXConstants.CANIVORE_NAME);
         beamBreak = new DigitalInput(2);
         ballPresentTrigger = new Trigger(this::getBeamBreak);
     }
@@ -33,9 +35,6 @@ public class IntakeSubsystem extends SubsystemBase {
     }
 
     public Command roll(double velocity) {
-        return startEnd(
-                () -> setVelocity(velocity),
-                this::stop
-        );
+        return startEnd(() -> setVelocity(velocity), this::stop);
     }
 }

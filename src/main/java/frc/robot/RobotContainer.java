@@ -45,33 +45,43 @@ public class RobotContainer {
         configureBindings();
     }
 
-
     private void configureBindings() {
         primary.leftBumper().onTrue(arm.moveTo(ArmConfig.ArmSetpoints.DOWN));
 
-        primary.rightBumper().whileTrue(intake.roll(IntakeConfig.ROLL_IN)
-                .alongWith(!intake.getBeamBreak() ? indexer.roll(IndexerConfig.STORE_SPEED) : indexer.stop())
-                .alongWith(!indexer.getBeamBreak() ? indexer.rollHigh(IndexerConfig.STORE_SPEED)
-                        .until(shooter.ballPresentTrigger) :
-                        indexer.stopHigh()));
+        primary.rightBumper()
+                .whileTrue(
+                        intake.roll(IntakeConfig.ROLL_IN)
+                                .alongWith(
+                                        !intake.getBeamBreak()
+                                                ? indexer.roll(IndexerConfig.STORE_SPEED)
+                                                : indexer.stop())
+                                .alongWith(
+                                        !indexer.getBeamBreak()
+                                                ? indexer.rollHigh(IndexerConfig.STORE_SPEED)
+                                                        .until(shooter.ballPresentTrigger)
+                                                : indexer.stopHigh()));
 
-        primary.leftTrigger().whileTrue(shooter.roll(ShooterConfig.SHOOT_SPEED)); //TODO: add auto align mr dumdum
+        primary.leftTrigger()
+                .whileTrue(
+                        shooter.roll(ShooterConfig.SHOOT_SPEED)); // TODO: add auto align mr dumdum
 
-        primary.rightTrigger().whileTrue(indexer.roll(IndexerConfig.INDEX_SPEED)
-                .alongWith(indexer.rollHigh(IndexerConfig.INDEX_SPEED)));
+        primary.rightTrigger()
+                .whileTrue(
+                        indexer.roll(IndexerConfig.INDEX_SPEED)
+                                .alongWith(indexer.rollHigh(IndexerConfig.INDEX_SPEED)));
 
-        primary.x().whileTrue(indexer.roll(IndexerConfig.INDEX_EJECT) //eject button for hams
-                .alongWith(intake.roll(IntakeConfig.EJECT_SPEED))
-                .alongWith(shooter.roll(ShooterConfig.ROLL_BACK_SPEED))
-                .alongWith(indexer.rollHigh(IndexerConfig.INDEX_EJECT)));
+        primary.x()
+                .whileTrue(
+                        indexer.roll(IndexerConfig.INDEX_EJECT) // eject button for hams
+                                .alongWith(intake.roll(IntakeConfig.EJECT_SPEED))
+                                .alongWith(shooter.roll(ShooterConfig.ROLL_BACK_SPEED))
+                                .alongWith(indexer.rollHigh(IndexerConfig.INDEX_EJECT)));
 
         primary.b().onTrue(arm.moveTo(ArmConfig.ArmSetpoints.STOWED));
 
         primary.y().onTrue(climber.goTo(ClimberConfig.ClimberSetpoints.STOWED));
         primary.a().whileTrue(climber.manualMove(ClimberConfig.ClimberSpeeds.MANUAL_CLIMB_SPEED));
-
     }
-
 
     public Command getAutonomousCommand() {
         return null;
