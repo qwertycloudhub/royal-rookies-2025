@@ -65,7 +65,7 @@ public class RobotContainer {
 
         primary.leftTrigger()
                 .whileTrue(
-                        shooter.roll(ShooterConfig.SHOOT_SPEED).alongWith(AutoAimCommand)); // TODO: add auto align mr dumdum
+                        shooter.roll(ShooterConfig.SHOOT_SPEED)); // TODO: add auto align mr dumdum
 
         primary.rightTrigger()
                 .whileTrue(
