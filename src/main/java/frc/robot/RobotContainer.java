@@ -10,6 +10,7 @@ import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import frc.robot.constants.Constants;
 import frc.robot.subsystems.climber.ClimberConfig;
 import frc.robot.subsystems.climber.ClimberSubsystem;
+import frc.robot.subsystems.commands.AutoAimCommand;
 import frc.robot.subsystems.indexer.IndexerConfig;
 import frc.robot.subsystems.indexer.IndexerSubsystem;
 import frc.robot.subsystems.intake.arm.ArmConfig;
@@ -33,6 +34,7 @@ public class RobotContainer {
     final IndexerSubsystem indexer;
     final ShooterSubsystem shooter;
     final ClimberSubsystem climber;
+    Command AutoAimCommand;
 
     /** The container for the robot. Contains subsystems, OI devices, and commands. */
     public RobotContainer() {
@@ -63,7 +65,7 @@ public class RobotContainer {
 
         primary.leftTrigger()
                 .whileTrue(
-                        shooter.roll(ShooterConfig.SHOOT_SPEED)); // TODO: add auto align mr dumdum
+                        shooter.roll(ShooterConfig.SHOOT_SPEED).alongWith(AutoAimCommand)); // TODO: add auto align mr dumdum
 
         primary.rightTrigger()
                 .whileTrue(
